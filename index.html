@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bewerbungs-Tracker</title>
+<style>
+  :root{
+    --blue:#1a5fb4; --blue-dark:#12458b; --green:#1f8b4c; --red:#c53e3e;
+    --bg:#f4f7fc; --line:#dce5ef; --text:#0b2b4a;
+  }
+  *{ box-sizing:border-box; font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; }
+  body{ background:var(--bg); margin:0; padding:16px; min-height:100vh; }
+  .container{ max-width:1300px; margin:0 auto; background:#fff; padding:20px 22px 28px; border-radius:24px; box-shadow:0 12px 30px rgba(0,0,0,.1); }
+  h1{ font-size:1.6rem; font-weight:600; margin:0 0 4px; color:var(--text); display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .sub{ color:#2c5778; font-size:.92rem; margin-bottom:1.1rem; border-left:4px solid #2a7de1; padding:8px 14px; background:#eef4fa; border-radius:0 12px 12px 0; line-height:1.45; }
+
+  /* Statistik-Leiste */
+  .stats{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+  .stat{ flex:1; min-width:90px; background:#f3f7fc; border:1px solid var(--line); border-radius:14px; padding:8px 10px; text-align:center; }
+  .stat b{ display:block; font-size:1.25rem; color:var(--text); }
+  .stat span{ font-size:.72rem; color:#5c7startp; color:#5c7a98; }
+
+  .toolbar{ display:flex; flex-wrap:wrap; gap:10px 14px; margin-bottom:14px; align-items:center; justify-content:space-between; }
+  .btn-group{ display:flex; flex-wrap:wrap; gap:8px; }
+  .btn{ background:#fff; border:1px solid #b6c9db; padding:8px 16px; border-radius:40px; font-weight:500; font-size:.85rem; cursor:pointer; color:#1f3a57; display:inline-flex; align-items:center; gap:6px; transition:.15s; white-space:nowrap; }
+  .btn:hover{ background:#e3edf7; border-color:#8aa9c9; }
+  .btn-primary{ background:var(--blue); border-color:var(--blue); color:#fff; }
+  .btn-primary:hover{ background:var(--blue-dark); }
+  .btn-success{ background:var(--green); border-color:var(--green); color:#fff; }
+  .btn-success:hover{ background:#156e3b; }
+  .btn-danger{ background:var(--red); border-color:#b13030; color:#fff; }
+  .btn-danger:hover{ background:#a52e2e; }
+
+  .filters{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+  .filters input, .filters select{ padding:7px 10px; border:1px solid var(--line); border-radius:10px; font-size:.85rem; }
+  .filters input[type="search"]{ flex:1; min-width:160px; }
+
+  .table-wrap{ overflow-x:auto; border-radius:18px; border:1px solid var(--line); }
+  table{ width:100%; border-collapse:collapse; font-size:.92rem; min-width:760px; }
+  th{ background:#eaf1f9; color:#113853; font-weight:600; padding:12px 10px; text-align:left; border-bottom:2px solid #cbd8e6; white-space:nowrap; cursor:pointer; user-select:none; }
+  th:hover{ background:#dfeaf6; }
+  th .sort-arrow{ font-size:.7rem; opacity:.6; }
+  td{ padding:10px 10px; border-bottom:1px solid #e2eaf2; vertical-align:middle; }
+  tr:hover td{ background:#f7faff; }
+  input,select{ width:100%; padding:6px 8px; border:1px solid #d0dceb; border-radius:10px; font-size:.88rem; background:#fff; }
+  input:focus,select:focus{ border-color:#2a7de1; outline:2px solid #b2d0ff; }
+
+  .status-select{ font-weight:500; }
+  .status-offen{ background:#eef0f3; }
+  .status-gesendet{ background:#e3eefc; }
+  .status-warte{ background:#fff3cd; }
+  .status-einladung{ background:#dceeff; }
+  .status-absage{ background:#f8dddd; }
+  .status-zusage{ background:#d4edda; }
+
+  .checkbox-label{ display:flex; align-items:center; gap:6px; cursor:pointer; white-space:nowrap; }
+  .checkbox-label input[type="checkbox"]{ width:18px; height:18px; accent-color:var(--blue); margin:0; }
+
+  .badge-optional{ font-size:.68rem; background:#d8e4f0; padding:0 8px; border-radius:40px; color:#1d3c5c; margin-left:4px; font-weight:400; }
+  .hinweis{ font-size:.8rem; color:#2c5a7e; background:#e5eff9; padding:8px 16px; border-radius:50px; }
+  .autosave-note{ font-size:.72rem; color:#4d6b89; }
+
+  /* Mobile: Karten statt Tabelle */
+  @media (max-width:680px){
+    body{ padding:8px; }
+    .container{ padding:14px; border-radius:18px; }
+    h1{ font-size:1.3rem; }
+    .table-wrap{ border:none; overflow:visible; }
+    table, thead{ display:none; }
+    tbody{ display:flex; flex-direction:column; gap:12px; }
+    tr{ display:block; background:#fbfcfe; border:1px solid var(--line); border-radius:16px; padding:12px; }
+    tr:hover td{ background:transparent; }
+    td{ display:flex; flex-direction:column; gap:4px; border-bottom:none; padding:6px 0; }
+    td::before{ content:attr(data-label); font-size:.72rem; font-weight:600; color:#5c7a98; text-transform:uppercase; letter-spacing:.03em; }
+    td.delete-cell{ flex-direction:row; justify-content:flex-end; }
+    td.delete-cell::before{ display:none; }
+    .toolbar{ flex-direction:column; align-items:stretch; }
+    .filters{ flex-direction:column; }
+  }
+</style>
+</head>
+<body>
+<div class="container" id="app">
+  <h1>
+    <span style="font-size:.8rem;font-weight:400;margin-left:auto;background:#e7f0fa;padding:2px 14px;border-radius:40px;color:#154a72;">⏱️ automat. Eintragsdatum</span>
+  </h1>
+  <div class="sub"></div>
+
+  <div class="stats">
+    <div class="stat"><b>{{ rows.length }}</b><span>Gesamt</span></div>
+    <div class="stat"><b>{{ countByStatus('warte') }}</b><span>⏳ Warte</span></div>
+    <div class="stat"><b>{{ countByStatus('einladung') }}</b><span>📞 Einladung</span></div>
+    <div class="stat"><b>{{ countByStatus('zusage') }}</b><span>✅ Zusage</span></div>
+    <div class="stat"><b>{{ countByStatus('absage') }}</b><span>❌ Absage</span></div>
+  </div>
+
+  <div class="toolbar">
+    <div class="btn-group">
+      <button class="btn btn-primary" @click="addRow">➕ Neue Bewerbung</button>
+      <button class="btn btn-success" @click="saveAsJSON">💾 JSON</button>
+      <button class="btn" @click="loadJSON">📂 JSON laden</button>
+      <button class="btn" @click="saveAsCSV">📊 CSV</button>
+      <button class="btn" @click="saveAsPDF">📄 PDF</button>
+      <button class="btn btn-danger" @click="clearAll">🗑️ Alle löschen</button>
+    </div>
+    <span class="hinweis">📍 {{ filteredRows.length }} / {{ rows.length }} angezeigt</span>
+  </div>
+
+  <div class="filters">
+    <input type="search" v-model="search" placeholder="🔍 Suche nach Firma, Ort, Ansprechpartner…" />
+    <select v-model="statusFilter">
+      <option value="">Alle Status</option>
+      <option value="offen">📭 Offen</option>
+      <option value="gesendet">📨 Gesendet</option>
+      <option value="warte">⏳ Warte auf Antwort</option>
+      <option value="einladung">📞 Einladung</option>
+      <option value="absage">❌ Absage</option>
+      <option value="zusage">✅ Zusage</option>
+    </select>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th @click="setSort('firma')">Firma <span class="badge-optional">opt. Adresse</span> <span class="sort-arrow">{{ sortArrow('firma') }}</span></th>
+          <th @click="setSort('ansprechpartner')">Ansprechpartner <span class="badge-optional">optional</span> <span class="sort-arrow">{{ sortArrow('ansprechpartner') }}</span></th>
+          <th @click="setSort('datum')">📅 Gesendet <span class="sort-arrow">{{ sortArrow('datum') }}</span></th>
+          <th @click="setSort('status')">📌 Status <span class="sort-arrow">{{ sortArrow('status') }}</span></th>
+          <th>✅ Antwort?</th>
+          <th style="text-align:center;">🗑️</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="row in filteredRows" :key="row.id">
+          <td data-label="Firma">
+            <input v-model="row.firma" placeholder="Firma (z.B. GmbH)" />
+            <input v-model="row.adresse" placeholder="Adresse (optional)" style="margin-top:4px;" />
+          </td>
+          <td data-label="Ansprechpartner">
+            <input v-model="row.ansprechpartner" placeholder="Name (optional)" />
+          </td>
+          <td data-label="Gesendet">
+            <input type="date" v-model="row.datum" />
+            <div class="autosave-note" style="margin-top:2px;">⏱️ Erstellt: {{ row.erstelltAm || '—' }}</div>
+          </td>
+          <td data-label="Status">
+            <select v-model="row.status" class="status-select" :class="'status-' + row.status">
+              <option value="offen">📭 Offen</option>
+              <option value="gesendet">📨 Gesendet</option>
+              <option value="warte">⏳ Warte auf Antwort</option>
+              <option value="einladung">📞 Einladung</option>
+              <option value="absage">❌ Absage</option>
+              <option value="zusage">✅ Zusage</option>
+            </select>
+          </td>
+          <td data-label="Antwort">
+            <label class="checkbox-label">
+              <input type="checkbox" v-model="row.antwort" true-value="ja" false-value="nein" />
+              <span :style="{fontWeight: row.antwort==='ja'?'bold':'normal', color: row.antwort==='ja'?'#1b7a3a':'#7a7f85'}">
+                {{ row.antwort === 'ja' ? '✅ Ja' : '❌ Nein' }}
+              </span>
+            </label>
+          </td>
+          <td class="delete-cell">
+            <button class="btn btn-danger" style="padding:4px 14px;font-size:.8rem;" @click="deleteRow(row.id)">✕</button>
+          </td>
+        </tr>
+        <tr v-if="filteredRows.length === 0">
+          <td colspan="6" style="text-align:center;padding:32px 10px;color:#4d6b89;font-style:italic;">
+            {{ rows.length === 0 ? '✏️ Keine Bewerbungen – klicke auf „Neue Bewerbung" oder lade JSON.' : '🔍 Keine Treffer für diese Suche/Filter.' }}
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" integrity="sha512-GsLlZN/3F2ErC5ifS5QtgpiJtWd43JWSuIgh7mbzZ8zBps+dvLusV+eNQATqgA/HdeKFVgA5v3S/cIrLF7QnIg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script>
+const { createApp, ref, computed, onMounted, watch } = Vue;
+const STORAGE_KEY = 'bewerbungs_tracker_data_v2';
+
+createApp({
+  setup(){
+    const rows = ref([]);
+    const search = ref('');
+    const statusFilter = ref('');
+    const sortKey = ref('datum');
+    const sortDir = ref('desc');
+    let nextId = 1;
+
+    function today(){ return new Date().toISOString().split('T')[0]; }
+
+    function createEmptyRow(){
+      const now = new Date();
+      return {
+        id: nextId++,
+        firma: '', adresse: '', ansprechpartner: '',
+        datum: today(), status: 'offen', antwort: 'nein',
+        erstelltAm: now.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'}) + ' ' + now.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}),
+      };
+    }
+
+    function addRow(){ rows.value.unshift(createEmptyRow()); }
+
+    function deleteRow(id){
+      if(confirm('Eintrag löschen?')) rows.value = rows.value.filter(r => r.id !== id);
+    }
+
+    function clearAll(){
+      if(rows.value.length === 0) return;
+      if(confirm('Alle Einträge unwiderruflich löschen?')) rows.value = [];
+    }
+
+    function countByStatus(s){ return rows.value.filter(r => r.status === s).length; }
+
+    const filteredRows = computed(() => {
+      let list = rows.value.filter(r => {
+        const matchesSearch = !search.value || [r.firma, r.adresse, r.ansprechpartner]
+          .join(' ').toLowerCase().includes(search.value.toLowerCase());
+        const matchesStatus = !statusFilter.value || r.status === statusFilter.value;
+        return matchesSearch && matchesStatus;
+      });
+      const key = sortKey.value, dir = sortDir.value === 'asc' ? 1 : -1;
+      list = [...list].sort((a,b) => {
+        const av = (a[key] || '').toString().toLowerCase();
+        const bv = (b[key] || '').toString().toLowerCase();
+        if(av < bv) return -1 * dir;
+        if(av > bv) return 1 * dir;
+        return 0;
+      });
+      return list;
+    });
+
+    function setSort(key){
+      if(sortKey.value === key){ sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc'; }
+      else { sortKey.value = key; sortDir.value = 'asc'; }
+    }
+    function sortArrow(key){
+      if(sortKey.value !== key) return '';
+      return sortDir.value === 'asc' ? '▲' : '▼';
+    }
+
+    function downloadFile(content, filename, mimeType){
+      const blob = new Blob([content], { type: mimeType });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(link.href);
+    }
+
+    function saveAsJSON(){
+      downloadFile(JSON.stringify(rows.value, null, 2), 'bewerbungen.json', 'application/json');
+    }
+
+    function loadJSON(){
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.json,application/json';
+      input.onchange = (e) => {
+        const file = e.target.files[0];
+        if(!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try{
+            const parsed = JSON.parse(ev.target.result);
+            if(Array.isArray(parsed)){
+              rows.value = parsed.map(item => ({
+                id: nextId++,
+                firma: item.firma || '', adresse: item.adresse || '',
+                ansprechpartner: item.ansprechpartner || '',
+                datum: item.datum || today(), status: item.status || 'offen',
+                antwort: item.antwort || 'nein',
+                erstelltAm: item.erstelltAm || (new Date()).toLocaleString('de-DE'),
+              }));
+            } else alert('JSON enthält kein Array von Bewerbungen.');
+          } catch(err){ alert('Fehler beim Laden der JSON-Datei: ' + err.message); }
+        };
+        reader.readAsText(file);
+      };
+      input.click();
+    }
+
+    function saveAsCSV(){
+      const headers = ['Firma','Adresse','Ansprechpartner','Datum gesendet','Status','Antwort erhalten','Erstellt am'];
+      const lines = [headers.join(';')];
+      filteredRows.value.forEach(r => {
+        lines.push([r.firma, r.adresse, r.ansprechpartner, r.datum, r.status, r.antwort, r.erstelltAm]
+          .map(v => `"${(v||'').toString().replace(/"/g,'""')}"`).join(';'));
+      });
+      downloadFile('\uFEFF' + lines.join('\n'), 'bewerbungen.csv', 'text/csv;charset=utf-8;');
+    }
+
+    function saveAsPDF(){
+      const wrapper = document.createElement('div');
+      wrapper.style.padding = '20px';
+      wrapper.style.background = '#fff';
+      wrapper.style.fontFamily = 'system-ui, sans-serif';
+
+      const title = document.createElement('h2');
+      title.textContent = '📋 Bewerbungs-Tracker';
+      wrapper.appendChild(title);
+
+      const table = document.createElement('table');
+      table.style.width = '100%';
+      table.style.borderCollapse = 'collapse';
+      const headRow = document.createElement('tr');
+      ['Firma','Adresse','Ansprechpartner','Gesendet','Status','Antwort'].forEach(h => {
+        const th = document.createElement('th');
+        th.textContent = h;
+        th.style.border = '1px solid #ccc'; th.style.padding = '8px'; th.style.background = '#eaf1f9'; th.style.textAlign = 'left';
+        headRow.appendChild(th);
+      });
+      table.appendChild(headRow);
+
+      const statusLabels = { offen:'Offen', gesendet:'Gesendet', warte:'Warte auf Antwort', einladung:'Einladung', absage:'Absage', zusage:'Zusage' };
+
+      filteredRows.value.forEach(r => {
+        const tr = document.createElement('tr');
+        [r.firma, r.adresse, r.ansprechpartner, r.datum, statusLabels[r.status] || r.status, r.antwort === 'ja' ? 'Ja' : 'Nein']
+          .forEach(val => {
+            const td = document.createElement('td');
+            td.textContent = val || '—';
+            td.style.border = '1px solid #ccc'; td.style.padding = '8px';
+            tr.appendChild(td);
+          });
+        table.appendChild(tr);
+      });
+      wrapper.appendChild(table);
+
+      const opt = {
+        margin: 0.5, filename: 'bewerbungen.pdf',
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2 },
+        jsPDF: { unit: 'in', format: 'a4', orientation: 'landscape' }
+      };
+      html2pdf().set(opt).from(wrapper).save();
+    }
+
+    // Autosave: laden beim Start, speichern bei jeder Änderung
+    onMounted(() => {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if(saved){
+        try{
+          const parsed = JSON.parse(saved);
+          if(Array.isArray(parsed) && parsed.length){
+            rows.value = parsed.map(item => ({ ...item, id: nextId++ }));
+            return;
+          }
+        } catch(e){}
+      }
+      // Demo-Beispiele nur beim allerersten Start
+      const demo1 = createEmptyRow();
+      demo1.firma = 'TechSolutions GmbH';
+      demo1.adresse = 'Musterstraße 12, 10115 Berlin';
+      demo1.ansprechpartner = 'Frau Dr. Meier';
+      demo1.datum = '2026-06-20';
+      demo1.status = 'warte';
+      rows.value.push(demo1);
+
+      const demo2 = createEmptyRow();
+      demo2.firma = 'Innovations AG';
+      demo2.adresse = 'Am Campus 5, 14469 Potsdam';
+      demo2.ansprechpartner = 'Herr Schmidt';
+      demo2.datum = '2026-06-18';
+      demo2.status = 'einladung';
+      demo2.antwort = 'ja';
+      rows.value.push(demo2);
+    });
+
+    watch(rows, (val) => {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(val));
+    }, { deep: true });
+
+    return {
+      rows, filteredRows, search, statusFilter,
+      addRow, deleteRow, clearAll, countByStatus,
+      setSort, sortArrow, saveAsJSON, loadJSON, saveAsCSV, saveAsPDF,
+    };
+  }
+}).mount('#app');
+</script>
+</body>
+</html>
